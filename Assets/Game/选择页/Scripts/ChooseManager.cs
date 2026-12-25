@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using MTFrame.MTEvent;
 using LanguageSetting;
+using UnityEngine.UI;
 
 public class ChooseManager : MonoBehaviour
 {
@@ -29,6 +30,8 @@ public class ChooseManager : MonoBehaviour
         "益智海盗", "森林侦探", "太空工程师", "海洋守护队"
     };
 
+    public Image LogoImage;
+
     private const float FadeDuration = 0.5f;
     private const float SelectionDuration = 10f;
     private const float ConfirmBreathScale = 1.05f;
@@ -43,6 +46,11 @@ public class ChooseManager : MonoBehaviour
     private bool switching;
     private bool openingMap;
     private bool returningHome;
+    private bool logoInteractable;
+    private TouchUIButton logoButton;
+    private int logoTapCount;
+    private float logoTapWindowStart;
+    private bool settingsInputLocked;
     private int pendingNextLevelCommands;
     private Tween homeFade;
     private Tween confirmBreath;
@@ -73,6 +81,9 @@ public class ChooseManager : MonoBehaviour
             confirmDefaultScale = ConfirmBtn.transform.localScale;
 
         backInteractable = BackBtn != null && BackBtn.interactable;
+
+        logoButton = LogoImage != null ? LogoImage.GetComponent<TouchUIButton>() : null;
+        logoInteractable = logoButton != null && logoButton.interactable;
     }
 
     private void OnEnable()
@@ -93,6 +104,9 @@ public class ChooseManager : MonoBehaviour
 
         if (BackBtn != null)
             BackBtn.AddListener(ReturnFromMap);
+
+        if (logoButton != null)
+            logoButton.AddListener(OnLogoTapped);
 
         SetBackVisible(false);
 
@@ -125,6 +139,9 @@ public class ChooseManager : MonoBehaviour
         if (BackBtn != null)
             BackBtn.RemoveListener(ReturnFromMap);
 
+        if (logoButton != null)
+            logoButton.RemoveListener(OnLogoTapped);
+
         homeFade?.Kill();
         homeFade = null;
 
@@ -141,8 +158,42 @@ public class ChooseManager : MonoBehaviour
 
     private void Update()
     {
+        bool visible = Config.ProgramConfig.Instance != null && Config.ProgramConfig.Instance.IsSettingsVisible;
+        if (visible != settingsInputLocked)
+        {
+            settingsInputLocked = visible;
+            SetHomeInput(!visible && !switching && currentMap == null && !returningHome);
+        }
+
         if (selectedIndex >= 0 && Time.unscaledTime >= selectionDeadline)
             ClearSelection(true);
+    }
+
+    private void OnLogoTapped()
+    {
+        if (switching || currentMap != null || returningHome || settingsInputLocked)
+            return;
+
+        float now = Time.unscaledTime;
+        if (now - logoTapWindowStart > 2f)
+        {
+            logoTapCount = 0;
+            logoTapWindowStart = now;
+        }
+
+        logoTapCount++;
+        if (logoTapCount < 5)
+            return;
+
+        logoTapCount = 0;
+        logoTapWindowStart = now;
+        Config.ProgramConfig config = Config.ProgramConfig.Instance;
+        if (config == null)
+            return;
+
+        SetHomeInput(false);
+        settingsInputLocked = true;
+        config.ShowSettings();
     }
 
     private void SelectGame(int index)
@@ -412,21 +463,27 @@ public class ChooseManager : MonoBehaviour
 
     private void SetHomeInput(bool value)
     {
+        bool enabled = value && !settingsInputLocked &&
+            (Config.ProgramConfig.Instance == null || !Config.ProgramConfig.Instance.IsSettingsVisible);
+
         if (ChoosePanel != null)
         {
-            ChoosePanel.interactable = value;
-            ChoosePanel.blocksRaycasts = value;
+            ChoosePanel.interactable = enabled;
+            ChoosePanel.blocksRaycasts = enabled;
         }
 
         if (ConfirmBtn != null)
-            ConfirmBtn.interactable = value && confirmInteractable;
+            ConfirmBtn.interactable = enabled && confirmInteractable;
 
-        SetConfirmBreath(value && confirmInteractable);
+        SetConfirmBreath(enabled && confirmInteractable);
+
+        if (logoButton != null)
+            logoButton.interactable = enabled && logoInteractable;
 
         for (int i = 0; i < chooseInteractable.Length; i++)
         {
             if (chooseBtns[i] != null)
-                chooseBtns[i].interactable = value && chooseInteractable[i];
+                chooseBtns[i].interactable = enabled && chooseInteractable[i];
         }
     }
 

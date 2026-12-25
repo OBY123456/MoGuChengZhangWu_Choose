@@ -649,6 +649,7 @@ MonoBehaviour:
   - "\u68EE\u6797\u4FA6\u63A2"
   - "\u592A\u7A7A\u5DE5\u7A0B\u5E08"
   - "\u6D77\u6D0B\u5B88\u62A4\u961F"
+  LogoImage: {fileID: 867160340}
   audioPath_cn:
   - "\u76CA\u667A\u6D77\u76D7_cn"
   - "\u68EE\u6797\u4FA6\u63A2_cn"
@@ -671,6 +672,7 @@ GameObject:
   - component: {fileID: 867160341}
   - component: {fileID: 867160340}
   - component: {fileID: 867160342}
+  - component: {fileID: 867160343}
   m_Layer: 5
   m_Name: LOGO
   m_TagString: Untagged
@@ -747,6 +749,40 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sprite: {fileID: 21300000, guid: 499ffb7d4f4ff4d46a7c69eaadfbc7a9, type: 3}
+--- !u!114 &867160343
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 867160338}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2d60665a4e63a14f8de6b8b57c6cebc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  clickEffectPrefab: {fileID: 0}
+  effectScale: 1
+  clickEffectCamera: {fileID: 0}
+  effectLifeTime: 1
+  m_Interactable: 1
+  targetImage: {fileID: 0}
+  normalSprite: {fileID: 21300000, guid: b7dd812c8e3374448958f2532aaf1c0f, type: 3}
+  pressedSprite: {fileID: 0}
+  disabledSprite: {fileID: 0}
+  englishNormalSprite: {fileID: 21300000, guid: 499ffb7d4f4ff4d46a7c69eaadfbc7a9,
+    type: 3}
+  englishPressedSprite: {fileID: 0}
+  englishDisabledSprite: {fileID: 0}
+  clickInterval: 0
+  pressedDuration: 0.25
+  resetVisualOnDisable: 1
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+  m_OnClickWithPoint:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!224 &1127887361 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7299101590078555962, guid: 1b52086593fd07846878c3840eadc944,
