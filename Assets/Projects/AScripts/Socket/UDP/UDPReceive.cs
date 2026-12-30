@@ -1,4 +1,3 @@
-﻿// 投影端：统一接收 DataClass，在主线程解析消息并派发具体类型事件。
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -9,16 +8,17 @@ using MTFrame.MTEvent;
 using UnityEngine;
 
 [DisallowMultipleComponent]
-public class UDPReceive : MonoBehaviour
+public sealed class UDPReceive : MonoBehaviour
 {
     private const int MaxDatagramBytes = 1200;
     private const int ReceiveBufferSize = 2048;
     private const int MaxQueuedMessages = 256;
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-
     public static UDPReceive Instance { get; private set; }
 
     [SerializeField] private int listenPort = 8060;
+    [SerializeField] private int tcpPort = 9512;
+    [SerializeField] private bool replyToDiscovery = false;
     [SerializeField] private bool persistAcrossScenes = true;
     [SerializeField, Min(1f)] private float clientTimeoutSeconds = 5f;
     [SerializeField, Min(0.5f)] private float reopenIntervalSeconds = 2f;
@@ -26,14 +26,16 @@ public class UDPReceive : MonoBehaviour
     [SerializeField] private bool logNetworkState = true;
 
     public bool IsClientConnected { get; private set; }
+    public bool HasRecentClient => IsClientConnected && clientEndpoint != null && socket != null && Time.realtimeSinceStartup - lastClientMessageTime <= clientTimeoutSeconds;
     public string ConnectedClientIp { get; private set; }
     public string LastReceivedMessage { get; private set; }
-    public int ListenPort { get { return listenPort; } }
-    public bool HasRecentClient => IsClientConnected && socket != null && !paused && isActiveAndEnabled && Time.realtimeSinceStartup - lastClientMessageTime <= clientTimeoutSeconds;
+    public int ListenPort => listenPort;
+    public int TcpPort => tcpPort;
+    public bool IsListening => socket != null && receiving && isActiveAndEnabled;
+    public event Action<DataClass, IPEndPoint> MessageReceived;
 
     private readonly object queueLock = new object();
-    private readonly Queue<KeyValuePair<IPEndPoint, DataClass>> incoming = new Queue<KeyValuePair<IPEndPoint, DataClass>>();
-
+    private readonly Queue<ReceivedPacket> incoming = new Queue<ReceivedPacket>();
     private Socket socket;
     private Thread receiveThread;
     private volatile bool receiving;
@@ -45,19 +47,14 @@ public class UDPReceive : MonoBehaviour
     private float lastClientMessageTime;
     private IPEndPoint clientEndpoint;
 
+    private sealed class ReceivedPacket { public DataClass Data; public IPEndPoint Remote; }
+
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Debug.LogWarning("[UDPReceive] 已存在投影端实例，移除重复组件。", this);
-            Destroy(gameObject);
-            return;
-        }
-
+        if (Instance != null && Instance != this) { Destroy(this); return; }
         Instance = this;
         if (persistAcrossScenes) DontDestroyOnLoad(gameObject);
     }
-
     private void Start()
     {
         if (Instance != this) return;
@@ -66,47 +63,60 @@ public class UDPReceive : MonoBehaviour
             listenPort = Config.ProgramConfig.Instance.ChoosePort;
         Init();
     }
-
-    private void OnEnable()
-    {
-        if (started && !paused && Instance == this) Init();
-    }
+    private void OnEnable() { if (started && !paused && Instance == this) Init(); }
 
     public void Init()
     {
         if (!Application.isPlaying || !isActiveAndEnabled || paused || socket != null) return;
         Socket newSocket = null;
-
         try
         {
-            newSocket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            newSocket.ReceiveTimeout = 1000;
+            newSocket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { ReceiveTimeout = 1000 };
             newSocket.Bind(new IPEndPoint(IPAddress.Any, listenPort));
-
             socket = newSocket;
             receiving = true;
             socketFaulted = false;
             backgroundError = null;
-            receiveThread = new Thread(() => ReceiveLoop(newSocket));
-            receiveThread.IsBackground = true;
-            receiveThread.Name = "UDPReceive-Projection";
+            receiveThread = new Thread(() => ReceiveLoop(newSocket)) { IsBackground = true, Name = "OBYFrame-UDPReceive" };
             receiveThread.Start();
-
             if (logNetworkState) Debug.Log("[UDPReceive] 已监听 UDP 端口：" + listenPort, this);
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            Debug.LogWarning("[UDPReceive] 监听失败，稍后重试：" + ex.Message, this);
             if (newSocket != null) newSocket.Close();
             StopSocket(true);
             nextOpenTime = Time.realtimeSinceStartup + reopenIntervalSeconds;
+            if (logNetworkState) Debug.LogWarning("[UDPReceive] 监听失败，稍后重试：" + exception.Message, this);
         }
+    }
+
+    public bool RestartOnPort(int port)
+    {
+        if (port < 1 || port > 65535) return false;
+        if (port == listenPort && IsListening) return true;
+        int oldPort = listenPort;
+        // 切换监听端口后，仍需向同一台选择端发送配置确认。
+        StopSocket(false); listenPort = port; nextOpenTime = 0f;
+        if (paused || !isActiveAndEnabled) return true;
+        Init();
+        if (socket != null) return true;
+        listenPort = oldPort; Init(); return false;
+    }
+    public bool TryGetClientEndpoint(out IPEndPoint endpoint)
+    {
+        endpoint = clientEndpoint == null ? null : new IPEndPoint(clientEndpoint.Address, clientEndpoint.Port);
+        return HasRecentClient && endpoint != null;
+    }
+    public void RememberClientIp(string address)
+    {
+        IPAddress ip;
+        if (!IPAddress.TryParse(address, out ip) || ip.AddressFamily != AddressFamily.InterNetwork) return;
+        AcceptClient(new IPEndPoint(ip, 0));
     }
 
     private void ReceiveLoop(Socket activeSocket)
     {
         byte[] buffer = new byte[ReceiveBufferSize];
-
         while (receiving && ReferenceEquals(socket, activeSocket))
         {
             try
@@ -116,36 +126,28 @@ public class UDPReceive : MonoBehaviour
                 if (count <= 0 || count > MaxDatagramBytes) continue;
                 IPEndPoint sender = remote as IPEndPoint;
                 if (sender == null) continue;
-
                 string text;
-                try { text = Utf8.GetString(buffer, 0, count); }
-                catch (DecoderFallbackException) { continue; }
-
+                try { text = Utf8.GetString(buffer, 0, count); } catch (DecoderFallbackException) { continue; }
                 DataClass data;
                 if (!ClassToJson.TryParseEnvelope(text, out data)) continue;
-                KeyValuePair<IPEndPoint, DataClass> message = new KeyValuePair<IPEndPoint, DataClass>(new IPEndPoint(sender.Address, sender.Port), data);
                 lock (queueLock)
                 {
                     if (!receiving || !ReferenceEquals(socket, activeSocket)) break;
                     if (incoming.Count >= MaxQueuedMessages) incoming.Dequeue();
-                    incoming.Enqueue(message);
+                    incoming.Enqueue(new ReceivedPacket { Data = data, Remote = new IPEndPoint(sender.Address, sender.Port) });
                 }
             }
-            catch (SocketException ex)
+            catch (SocketException exception)
             {
                 if (!receiving || !ReferenceEquals(socket, activeSocket)) break;
-                if (ex.SocketErrorCode == SocketError.TimedOut || ex.SocketErrorCode == SocketError.WouldBlock) continue;
-                backgroundError = ex.Message;
-                socketFaulted = true;
-                break;
+                if (exception.SocketErrorCode == SocketError.TimedOut || exception.SocketErrorCode == SocketError.WouldBlock) continue;
+                backgroundError = exception.Message; socketFaulted = true; break;
             }
             catch (ObjectDisposedException) { break; }
-            catch (Exception ex)
+            catch (Exception exception)
             {
                 if (!receiving || !ReferenceEquals(socket, activeSocket)) break;
-                backgroundError = ex.Message;
-                socketFaulted = true;
-                break;
+                backgroundError = exception.Message; socketFaulted = true; break;
             }
         }
     }
@@ -153,36 +155,24 @@ public class UDPReceive : MonoBehaviour
     private void Update()
     {
         if (Instance != this) return;
-
         int processed = 0;
-        while (processed < maxProcessPerFrame)
+        while (processed++ < maxProcessPerFrame)
         {
-            KeyValuePair<IPEndPoint, DataClass> message;
-            lock (queueLock)
-            {
-                if (incoming.Count == 0) break;
-                message = incoming.Dequeue();
-            }
-
-            DeliverToGame(message.Value, message.Key);
-            processed++;
+            ReceivedPacket packet;
+            lock (queueLock) { if (incoming.Count == 0) break; packet = incoming.Dequeue(); }
+            HandlePacket(packet.Data, packet.Remote);
         }
-
         float now = Time.realtimeSinceStartup;
         if (IsClientConnected && now - lastClientMessageTime > clientTimeoutSeconds) DisconnectClient();
-
         if (socketFaulted)
         {
-            socketFaulted = false;
+            socketFaulted = false; StopSocket(true); nextOpenTime = now + reopenIntervalSeconds;
             if (logNetworkState) Debug.LogWarning("[UDPReceive] 接收异常，重建 Socket：" + backgroundError, this);
-            StopSocket(true);
-            nextOpenTime = now + reopenIntervalSeconds;
         }
-
         if (!paused && socket == null && now >= nextOpenTime) Init();
     }
 
-    private void DeliverToGame(DataClass data, IPEndPoint remote)
+    private void HandlePacket(DataClass data, IPEndPoint remote)
     {
         try
         {
@@ -191,36 +181,35 @@ public class UDPReceive : MonoBehaviour
             if (classEnum == ClassEnum.HeartbeatData)
             {
                 HeartbeatData heartbeat = ClassToJson.Parse<HeartbeatData>(data.classJson);
-                if (heartbeat != null) HandleHeartbeat(heartbeat, remote);
+                if (heartbeat == null) return;
+                HandleHeartbeat(heartbeat, remote);
+                if (replyToDiscovery && heartbeat.Type == HeartbeatType.Discover) SendOffer();
+                MessageReceived?.Invoke(data, remote);
                 return;
             }
 
-            // 业务消息无需先完成发现握手，解析成功后即可识别控制端并派发。
+            if (HasRecentClient && clientEndpoint != null && !remote.Address.Equals(clientEndpoint.Address)) return;
+            // 保留业务消息的强类型事件，同时允许框架接收其余通用信封。
             switch (classEnum)
             {
                 case ClassEnum.UdpGameName: DispatchToGame(ClassToJson.Parse<UdpGameName>(data.classJson), data, remote); break;
                 case ClassEnum.OrderData: DispatchToGame(ClassToJson.Parse<OrderData>(data.classJson), data, remote); break;
                 case ClassEnum.SettingsData: DispatchToGame(ClassToJson.Parse<SettingsData>(data.classJson), data, remote); break;
+                default:
+                    if (!AcceptClient(remote)) return;
+                    LastReceivedMessage = ClassToJson.GetJson(data);
+                    MessageReceived?.Invoke(data, remote);
+                    break;
             }
         }
         catch (Exception ex) { Debug.LogError("[UDPReceive] 数据解析或游戏事件异常：" + ex, this); }
-    }
-
-    public bool RestartOnPort(int port)
-    {
-        if (port < 1 || port > 65535) return false;
-        listenPort = port;
-        paused = false;
-        StopSocket(false);
-        nextOpenTime = 0f;
-        Init();
-        return socket != null && listenPort == port;
     }
 
     private void DispatchToGame<T>(T value, DataClass data, IPEndPoint remote) where T : class
     {
         if (value == null || !AcceptClient(remote)) return;
         LastReceivedMessage = ClassToJson.GetJson(data);
+        MessageReceived?.Invoke(data, remote);
         EventParamete eventParamete = new EventParamete();
         eventParamete.AddParameter(value);
         EventManager.TriggerEvent(GenericEventEnumType.Message, typeof(T).Name, eventParamete);
@@ -257,46 +246,30 @@ public class UDPReceive : MonoBehaviour
         clientEndpoint = null;
     }
 
+    private void SendOffer()
+    {
+        if (socket == null) return;
+        try
+        {
+            DataClass data = ClassToJson.CreateData(ClassEnum.HeartbeatData, new HeartbeatData(HeartbeatType.Offer, tcpPort, ""));
+            byte[] bytes = Utf8.GetBytes(ClassToJson.GetJson(data));
+            socket.EnableBroadcast = true; socket.SendTo(bytes, new IPEndPoint(IPAddress.Broadcast, listenPort));
+        }
+        catch (Exception exception) { if (logNetworkState) Debug.LogWarning("[UDPReceive] 发送发现响应失败：" + exception.Message, this); }
+    }
     private void StopSocket(bool reportDisconnected)
     {
         receiving = false;
-        Socket oldSocket = socket;
-        socket = null;
-
-        if (oldSocket != null)
-        {
-            try { oldSocket.Close(); }
-            catch (Exception) { }
-        }
-
-        Thread oldThread = receiveThread;
-        receiveThread = null;
+        Socket oldSocket = socket; socket = null;
+        if (oldSocket != null) try { oldSocket.Close(); } catch (Exception) { }
+        Thread oldThread = receiveThread; receiveThread = null;
         if (oldThread != null && oldThread.IsAlive && Thread.CurrentThread != oldThread) oldThread.Join(250);
         lock (queueLock) incoming.Clear();
         if (reportDisconnected) DisconnectClient();
     }
-
-    private void OnApplicationPause(bool pause)
-    {
-        paused = pause;
-        if (pause) StopSocket(true);
-        else if (started && Instance == this) Init();
-    }
-
+    private void OnApplicationPause(bool pause) { paused = pause; if (pause) StopSocket(true); else if (started && Instance == this) Init(); }
     private void OnDisable() { StopSocket(true); }
     private void OnApplicationQuit() { StopSocket(true); }
-
-    private void OnDestroy()
-    {
-        StopSocket(true);
-        if (Instance == this) Instance = null;
-    }
-
-    private void OnValidate()
-    {
-        listenPort = Mathf.Clamp(listenPort, 1, 65535);
-        clientTimeoutSeconds = Mathf.Max(1f, clientTimeoutSeconds);
-        reopenIntervalSeconds = Mathf.Max(0.5f, reopenIntervalSeconds);
-        maxProcessPerFrame = Mathf.Clamp(maxProcessPerFrame, 1, 256);
-    }
+    private void OnDestroy() { StopSocket(true); if (Instance == this) Instance = null; }
+    private void OnValidate() { listenPort = Mathf.Clamp(listenPort, 1, 65535); tcpPort = Mathf.Clamp(tcpPort, 1, 65535); clientTimeoutSeconds = Mathf.Max(1f, clientTimeoutSeconds); reopenIntervalSeconds = Mathf.Max(0.5f, reopenIntervalSeconds); maxProcessPerFrame = Mathf.Clamp(maxProcessPerFrame, 1, 256); }
 }

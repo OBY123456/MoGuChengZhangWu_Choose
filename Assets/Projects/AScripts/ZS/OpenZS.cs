@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
@@ -34,7 +33,6 @@ namespace Setting.Code
             StringBuilder lpDirectory,
             ShowCommands nShowCmd);
 
-        private readonly string zhishengInteractionExeName = "test.exe";
         public readonly string outputPath = @"C:\Program Files (x86)\ZhiSheng\zhishengjiaohu";
 
         private bool IsOpen;
@@ -46,7 +44,6 @@ namespace Setting.Code
 
         private ShareMemoryHelper _helper; //创建共享
         private IntPtr _mutex;
-        private bool isCreateStart = false;
         private string fileName = @"test.exe";
 
         string result;
@@ -66,6 +63,7 @@ namespace Setting.Code
 #endif
         }
 
+#if !UNITY_EDITOR
         // Update is called once per frame
         void Update()
         {
@@ -87,25 +85,20 @@ namespace Setting.Code
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 WriteShareMemory("kill");
-#if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-#else
 
                 Application.Quit();
-#endif
             }
         }
+#endif
 
-        private Process foo;
-        private bool isQuit = false;
-        public async void StartProcsee(string ApplicationPath)
+        public void StartProcsee(string ApplicationPath)
         {
             DirectoryInfo _directory = new DirectoryInfo(ApplicationPath);
             WriteShareMemory("");
             if (!_directory.Exists)  //交互安装路径不存在操作;
             {
-                isQuit = true;
-                Application.Quit();
+                Debug.LogWarning("找不到交互软件安装目录，继续运行主程序。");
+                return;
             }
             else if (_directory.Exists)
             {
@@ -127,8 +120,7 @@ namespace Setting.Code
                 else
                 {
                     result = "找不到交互程序!" + v;
-                    isQuit = true;
-                    Application.Quit();
+                    Debug.LogWarning(result + "，继续运行主程序。");
                 }
             }
         }
@@ -188,12 +180,14 @@ namespace Setting.Code
         }*/
         public void WriteMemory(string value)
         {
+            if (_helper == null) return;
             value += '\0';
             byte[] bytes = Encoding.ASCII.GetBytes(value);
             _helper.Write(bytes, 0, bytes.Length);
         }
         public void WriteShareMemory(string str)
         {
+            if (_helper == null || _mutex == IntPtr.Zero) return;
             WaitForSingleObject(_mutex, 200);
             ClearShareMemory();  //每次写入先清空共享内存
             WriteFile(str);

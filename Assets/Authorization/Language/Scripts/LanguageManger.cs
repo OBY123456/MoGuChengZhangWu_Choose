@@ -12,12 +12,15 @@ public class LanguageManger : MonoSingle<LanguageManger>
 {
     private LanguageConfig languageConfig;
 
-    private LanguageType languageType;
+    // 运行时设置资产缺失时使用的默认值，正常项目由打包面板写入运行时设置资产。
+    public static LanguageType languageType = LanguageType.英文;
 
     protected override void Awake()
     {
         base.Awake();
-        languageType = LanguageType.英文;
+        OBYFrameRuntimeSettings settings =
+            Resources.Load<OBYFrameRuntimeSettings>("OBYFrameRuntimeSettings");
+        if (settings != null) languageType = settings.languageType;
     }
 
     /// <summary>

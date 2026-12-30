@@ -157,8 +157,9 @@ namespace PayCode
             while(!IsNetwork)
             {
                 UnityWebRequest request = UnityWebRequest.Get("https://www.baidu.com/");
+                request.timeout = 10;
                 yield return request.SendWebRequest();
-                if (request.isHttpError || request.isNetworkError)
+                if (request.result != UnityWebRequest.Result.Success)
                 {
                     if (IsNetwork)
                     {
@@ -188,6 +189,7 @@ namespace PayCode
             }
 
             UnityWebRequest request = new UnityWebRequest(Url_pay, "POST");
+            request.timeout = 30;
             DownloadHandler downloadHandler = new DownloadHandlerBuffer();
             request.downloadHandler = downloadHandler;
             request.SetRequestHeader("Content-Type", "application/json-patch+json");
@@ -226,6 +228,7 @@ namespace PayCode
         private IEnumerator DownPicTexture(string url, RawImage rawImage)
         {
             UnityWebRequest request = UnityWebRequest.Get(url);
+            request.timeout = 30;
             request.downloadHandler = new DownloadHandlerTexture();
             request.SetRequestHeader("accept", "*/*");
             yield return request.SendWebRequest();
@@ -250,6 +253,7 @@ namespace PayCode
             while (true)
             {
                 UnityWebRequest request = new UnityWebRequest(Url_order, "POST");
+                request.timeout = 30;
                 DownloadHandler downloadHandler = new DownloadHandlerBuffer();
                 request.downloadHandler = downloadHandler;
                 request.SetRequestHeader("Content-Type", "application/json-patch+json");

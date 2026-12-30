@@ -751,8 +751,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 88b054ce71537364d8c5da78395d70da, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  detectObjectType: 0
-  clickEffectType: 0
+  detectObjectType: 2
+  clickEffectType: 2
   clickEffectPrefab: {fileID: 7348241804767945031, guid: 2a82f69a3fb36bb4193689874a80d034,
     type: 3}
   effectLifeTime: 1
@@ -882,7 +882,6 @@ GameObject:
   - component: {fileID: 1970215006}
   - component: {fileID: 1970215005}
   - component: {fileID: 1970215004}
-  - component: {fileID: 1970215008}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -906,7 +905,7 @@ MonoBehaviour:
   m_BlockingObjects: 0
   m_BlockingMask:
     serializedVersion: 2
-    m_Bits: 55
+    m_Bits: 311
 --- !u!114 &1970215005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -971,17 +970,3 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
---- !u!114 &1970215008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1970215003}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 446989f9a5cb95f46b2d9fb530a901a7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  tuioPort: 3333
-  supportedInputs: 7

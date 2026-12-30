@@ -4,3 +4,14 @@ obj/Debug/Sirenix.OdinInspector.CompatibilityLayer.csproj.FilesWrittenAbsolute.t
 obj/Debug/Sirenix.OdinInspector.CompatibilityLayer.Editor.csproj.FilesWrittenAbsolute.txt
 obj/Debug/Sirenix.OdinInspector.Modules.UnityMathematics.csproj.FilesWrittenAbsolute.txt
 obj/Debug/UIEffect.csproj.FilesWrittenAbsolute.txt
+
+# Unity 本地生成文件和导入时移出的旧依赖
+/OBYFrameImportBackup/
+/Library/
+/Temp/
+/Logs/
+/obj/
+/UserSettings/
+/.vs/
+/*.csproj
+/*.sln

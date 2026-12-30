@@ -60,7 +60,7 @@ public class MyMqtt : MonoSingle<MyMqtt>
     private bool HasAuthorizationKey(string key)
     {
 #if UNITY_ANDROID
-        return AESEncryption.Exists(key);
+        return AESEncryption.AuthorizationExists(key);
 #else
         return PlayerPrefs.HasKey(key);
 #endif
@@ -68,7 +68,7 @@ public class MyMqtt : MonoSingle<MyMqtt>
 
     private IEnumerator Start()
     {
-        if (Instance != this || TestModeRuntime.IsRunning) yield break;
+        if (ExistingInstance != this || TestModeRuntime.IsRunning) yield break;
         var retryDelay = new WaitForSecondsRealtime(1f);
         while (!TryReadAuthorizedMachineCode(out machineCode))
         {
@@ -76,7 +76,7 @@ public class MyMqtt : MonoSingle<MyMqtt>
             if (TestModeRuntime.IsRunning) yield break;
         }
 
-        if (DebugManager.Instance != null) DebugManager.Instance.AddData("设备编码", machineCode);
+        DebugManager.Instance.AddData("设备编码", machineCode);
         MqttEvent.Mqttevent += MqttEvent_Mqttevent;
 
         double nextHeartbeatTime = 0;
@@ -99,7 +99,7 @@ public class MyMqtt : MonoSingle<MyMqtt>
                 }
             }
 
-            double now = Time.realtimeSinceStartup;
+            double now = Time.realtimeSinceStartupAsDouble;
             if (mqtt?.IsConnected == true && now >= nextHeartbeatTime)
             {
                 Heartbeat();

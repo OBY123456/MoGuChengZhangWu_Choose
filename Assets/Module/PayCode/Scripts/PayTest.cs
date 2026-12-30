@@ -17,27 +17,6 @@ public class PayTest : MonoBehaviour
         Debug.Log("付款成功，开始游戏");
     }
 
-    // Start is called before the first frame update
-    void Start()
-    {
-        KeyCode[] keyCodes = new KeyCode[] {
-            KeyCode.UpArrow,
-            KeyCode.UpArrow,
-            KeyCode.DownArrow,
-            KeyCode.DownArrow,
-            KeyCode.A,
-            KeyCode.A,
-            KeyCode.B,
-            KeyCode.B
-            };
-
-        gameObject.AddComponent<KeyCombination>().Init(keyCodes, () =>
-        {
-            PayManager.Instance.Hide();
-            UnityEngine.SceneManagement.SceneManager.LoadScene("后台设置");
-        });
-    }
-
     // Update is called once per frame
     void Update()
     {

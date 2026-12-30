@@ -1,8 +1,7 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEditor;
 using System.Collections;
 using System.Collections.Generic;
-using Sirenix.OdinInspector;
 using Config;
 
 namespace Setting
@@ -24,18 +23,17 @@ namespace Setting
         /// </summary>
         public string productName = "OBYFrame";
 
-#if UNITY_STANDALONE_WIN
+        // 序列化字段保持跨平台一致，只有 Windows 设置使用此值。
         [Header("是否后台运行")]
-        /// <summary>
-        /// 是否后台运行
-        /// </summary>
         public bool runInBackground = true;
-#endif
 
         void Awake()
         {
             DontDestroyOnLoad(gameObject);
-            Application.targetFrameRate = -1;
+            OBYFrameRuntimeSettings settings = Resources.Load<OBYFrameRuntimeSettings>("OBYFrameRuntimeSettings");
+            Application.targetFrameRate = settings == null
+                ? (Application.platform == RuntimePlatform.Android ? 30 : 60)
+                : settings.GetFrameRate(Application.platform);
             //AudioManager.Init();//音效初始化
         }
 
@@ -104,4 +102,3 @@ namespace Setting
         }
     }
 }
-

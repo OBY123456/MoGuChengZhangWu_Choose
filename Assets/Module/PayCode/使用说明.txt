@@ -1,17 +1,17 @@
-1、PayManager.Instance.Init(float Money)
-初始化传入所需付款钱数即可自动创建
+1銆丳ayManager.Instance.Init(float Money)
+鍒濆鍖栦紶鍏ユ墍闇�浠樻閽辨暟鍗冲彲鑷姩鍒涘缓
 
-2、PayEvent.payevent
-监听付款完成回调，判断bool执行对应业务逻辑
+2銆丳ayEvent.payevent
+鐩戝惉浠樻瀹屾垚鍥炶皟锛屽垽鏂璪ool鎵ц瀵瑰簲涓氬姟閫昏緫
 
-3、初始化后按L可以拖动红色方块调整二维码的长宽，按J保存
+3銆佸垵濮嬪寲鍚庢寜L鍙互鎷栧姩绾㈣壊鏂瑰潡璋冩暣浜岀淮鐮佺殑闀垮锛屾寜J淇濆瓨
 
-4、如需调整二维码或者显示收费文本可调整PayCode/Drag/二维码预制体
+4銆佸闇�璋冩暣浜岀淮鐮佹垨鑰呮樉绀烘敹璐规枃鏈彲璋冩暣PayCode/Drag/浜岀淮鐮侀鍒朵綋
 
-5、public void Open(float OpenTimes = 0)
-打开页面
+5銆乸ublic void Open(float OpenTimes = 0)
+鎵撳紑椤甸潰
 
-6、public void Hide(float HideTimes = 0)
-关闭页面
+6銆乸ublic void Hide(float HideTimes = 0)
+鍏抽棴椤甸潰
 
-7、记得把PaycodeDemo和后台设置添加到Scene In Build
+7銆佽寰楁妸PaycodeDemo鍜屽悗鍙拌缃坊鍔犲埌Scene In Build

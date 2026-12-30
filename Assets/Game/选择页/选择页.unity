@@ -921,10 +921,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 1691004515}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b897752d896904e45a4c97feeddfa6bd, type: 3}
+  m_Script: {fileID: 11500000, guid: dfcaecdf2267476690de4e4cff1e103b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  IsNetwork: 0
+  runtimeSettings: {fileID: 11400000, guid: c98ee3de177c4ffda7470f54177c74f2, type: 2}
+  enableInteraction: 0
 --- !u!1 &1751299784
 GameObject:
   m_ObjectHideFlags: 0

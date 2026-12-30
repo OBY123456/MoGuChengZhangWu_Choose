@@ -39,10 +39,10 @@ public class ClickManager : MonoBehaviour
     }
 
     [Header("检测类型")]
-    [SerializeField] private DetectObjectType detectObjectType = DetectObjectType.UGUI;
+    [SerializeField] private DetectObjectType detectObjectType = DetectObjectType.UGUIAndObject3D;
 
     [Header("点击特效类型")]
-    [SerializeField] private ClickEffectType clickEffectType = ClickEffectType.ObjectOnly;
+    [SerializeField] private ClickEffectType clickEffectType = ClickEffectType.ObjectFirstScreenFallback;
 
     [Header("点击特效")]
     [SerializeField] private GameObject clickEffectPrefab;

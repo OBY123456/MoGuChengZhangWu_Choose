@@ -60,8 +60,9 @@ public class MainSystem : MainBehavior
     private IEnumerator readWebData(string path, Action<UnityWebRequest> OnCall)
     {
         UnityWebRequest myRed = UnityWebRequest.Get(path);
+        myRed.timeout = 30;
         yield return myRed.SendWebRequest();
-        if (myRed.error != null)
+        if (myRed.result != UnityWebRequest.Result.Success)
         {
             Debug.Log("错误==" + path);
         }

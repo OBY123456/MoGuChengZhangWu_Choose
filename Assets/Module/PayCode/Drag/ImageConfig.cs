@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using Newtonsoft.Json;
-using Setting;
 using UnityEditor;
 
 public class ImageData
@@ -120,7 +119,7 @@ public class ImageConfig : MonoBehaviour
 #if UNITY_EDITOR
             EditorApplication.isPlaying = false;
 #else
-            ReStartApp.ReStart();
+            Application.Quit();
 #endif    
         }
     }

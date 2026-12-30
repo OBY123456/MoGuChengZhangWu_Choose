@@ -72,7 +72,7 @@ MonoBehaviour:
     Value: Please correct the system time.
   - Key: "\u8BBE\u5907\u7F16\u7801"
     Value: Equipment number
-  - Key: "\u7248\u672C\u53F7"
+  - Key: "版本号"
     Value: Version
   - Key: "\u6E38\u620F\u8BBE\u7F6E"
     Value: GameSetting
@@ -114,10 +114,76 @@ MonoBehaviour:
     Value: Cost per use (CNY)
   - Key: "\u6700\u591A\u652F\u6301\u5C0F\u6570\u70B9\u540E\u4E24\u4F4D\u4E14\u4E0D\u80FD\u4E3A0"
     Value: Supports up to two decimal places, and cannot be zero
-  - Key: "\u514D\u8D39\u6A21\u5F0F"
-    Value: Free Mode
   - Key: "\u4ED8\u8D39\u6A21\u5F0F"
     Value: Payment Model
+  - Key: "当前平台"
+    Value: Platform
+  - Key: "产品名字"
+    Value: Product Name
+  - Key: "包名"
+    Value: Package Name
+  - Key: "最高帧数"
+    Value: Maximum Frame Rate
+  - Key: "打包场景"
+    Value: Build Scenes
+  - Key: "场景列表由当前模板管理，保存模板后会同步到 Build Settings。"
+    Value: Scenes are managed by the current profile and synchronized to Build Settings when saved.
+  - Key: "添加当前场景"
+    Value: Add Current Scene
+  - Key: "从文件选择场景"
+    Value: Choose Scene From File
+  - Key: "选择 Unity 场景"
+    Value: Choose Unity Scene
+  - Key: "保存模板并应用场景"
+    Value: Save Profile and Apply Scenes
+  - Key: "开始打包"
+    Value: Build
+  - Key: "选择输出路径"
+    Value: Choose Output Path
+  - Key: "已取消打包。"
+    Value: Build canceled.
+  - Key: "打包结果"
+    Value: Build result
+  - Key: "输出"
+    Value: Output
+  - Key: "没有可用的打包模板。"
+    Value: No build profile is available.
+  - Key: "创建默认模板"
+    Value: Create Default Profile
+  - Key: "请选择有效的 Unity 场景。"
+    Value: Choose a valid Unity scene.
+  - Key: "场景已经在当前模板中。"
+    Value: The scene is already in this profile.
+  - Key: "场景已添加。"
+    Value: Scene added.
+  - Key: "至少需要一个启用的打包场景。"
+    Value: Enable at least one build scene.
+  - Key: "模板和 Build Settings 已保存。"
+    Value: Profile and Build Settings saved.
+  - Key: "打包模板"
+    Value: Build Profile
+  - Key: "模板名称"
+    Value: Profile Name
+  - Key: "新建"
+    Value: New
+  - Key: "复制"
+    Value: Duplicate
+  - Key: "删除"
+    Value: Delete
+  - Key: "打包设置"
+    Value: Build Settings
+  - Key: "测试模式"
+    Value: Test Mode
+  - Key: "正在获取设备码..."
+    Value: Requesting a device ID...
+  - Key: "无法获取设备码，请检查网络后重启软件。"
+    Value: Could not get a device ID. Check your network and restart the app.
+  - Key: "无法保存设备码，请检查存储权限和剩余空间后重启软件。"
+    Value: Could not save the device ID. Check storage permissions and free space, then restart the app.
+  - Key: "请允许读取存储后重启软件，以恢复设备码。"
+    Value: Allow storage access and restart the app to recover the device ID.
+  - Key: "付款码加载失败，正在重试..."
+    Value: Could not load the payment code. Retrying...
   - Key: "\u7B2C1\u5173"
     Value: Level 1
   - Key: "\u7B2C2\u5173"
@@ -198,32 +264,4 @@ MonoBehaviour:
     Value: "\u2014Exploring ocean mission, please wait\u2014"
   - Key: "\u52A0\u8F7D\u4E2D..."
     Value: Loading...
-  - Key: "\u6D4B\u8BD5\u6A21\u5F0F"
-    Value: Test Mode
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
-  - Key: 
-    Value: 
   CopyConfig: {fileID: 0}

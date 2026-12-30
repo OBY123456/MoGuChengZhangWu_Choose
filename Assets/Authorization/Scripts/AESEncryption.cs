@@ -104,7 +104,8 @@ public static class AESEncryption
     public static void PlayerSet(string key, string value, string AesKey)
     {
 #if UNITY_ANDROID
-        WriteAllText(key, value + "|" + Encrypt(value, AesKey), "", content => IsValidPlayerContent(content, AesKey));
+        WriteFile(GetAuthorizationPath(key), value + "|" + Encrypt(value, AesKey),
+            content => IsValidPlayerContent(content, AesKey), mirrorCurrent: true);
 #else
         PlayerPrefs.SetString(key, value + "|" + Encrypt(value, AesKey));
         PlayerPrefs.Save();
@@ -120,26 +121,16 @@ public static class AESEncryption
     public static void PlayerGet(string key, string AesKey, ref string V1, ref string V2)
     {
 #if UNITY_ANDROID
-        string content = ReadAllText(key, "", text => IsValidPlayerContent(text, AesKey));
-        if (TryDecodePlayerContent(content, AesKey, out string androidValue, out string androidDecrypted))
+        string content = ReadFile(GetAuthorizationPath(key), text => IsValidPlayerContent(text, AesKey));
+#else
+        string content = PlayerPrefs.GetString(key, string.Empty);
+#endif
+        if (TryDecodePlayerContent(content, AesKey, out string value, out string verified))
         {
-            V1 = androidValue;
-            V2 = androidDecrypted;
+            V1 = value;
+            V2 = verified;
             return;
         }
-#else
-        if (PlayerPrefs.HasKey(key))
-        {
-            string _content = PlayerPrefs.GetString(key);
-            string[] vs = _content.Split('|');
-            if (vs.Length >= 2)
-            {
-                V1 = vs[0];
-                V2 = Decrypt(vs[1], AesKey);
-                return;
-            }
-        }
-#endif
         V1 = string.Empty;
         V2 = " ";
     }
@@ -170,12 +161,26 @@ public static class AESEncryption
         catch (ArgumentException) { return false; }
     }
 
+    // Android 授权记录和设备码主文件使用应用专属存储。仅设备码另有 GetFilePath 公共副本。
+    internal static string GetAuthorizationPath(string name)
+    {
+        if (Application.platform != RuntimePlatform.Android) return GetFilePath(name);
+        string root = Application.persistentDataPath;
+        if (string.IsNullOrWhiteSpace(root)) throw new IOException("应用存储目录不可用。");
+        return BuildPath(root, FolderName, name);
+    }
+
     // Windows 使用公司目录作为根目录，统一拼接：根目录/Cache/产品名/文件名。
     public static string GetFilePath(string FileName, string FolderName = "")
     {
         string root = Application.platform == RuntimePlatform.Android ? AndroidUrl : Application.persistentDataPath;
         if (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer) root = Directory.GetParent(root).FullName;
         string folder = string.IsNullOrWhiteSpace(FolderName) ? AESEncryption.FolderName : FolderName;
+        return BuildPath(root, folder, FileName);
+    }
+
+    private static string BuildPath(string root, string folder, string FileName)
+    {
         string product = SafePathSegment(Application.productName);
         if (System.IO.Path.IsPathRooted(folder) || folder.Contains("..")) throw new ArgumentException("文件夹必须是相对路径。", "FolderName");
         if (string.IsNullOrWhiteSpace(FileName) || FileName == "." || FileName == ".." || FileName != System.IO.Path.GetFileName(FileName) || FileName.Contains("\\") || FileName.Contains("/")) throw new ArgumentException("请只传文件名。", "FileName");
@@ -202,7 +207,11 @@ public static class AESEncryption
 
     public static void WriteAllText(string FileName, string Content, string FolderName, Func<string, bool> validator)
     {
-        string filePath = GetFilePath(FileName, FolderName);
+        WriteFile(GetFilePath(FileName, FolderName), Content, validator);
+    }
+
+    private static void WriteFile(string filePath, string Content, Func<string, bool> validator, bool mirrorCurrent = false)
+    {
         lock (FileLock)
         {
             if (!IsValidContent(Content, validator)) throw new ArgumentException("配置内容为空或校验失败，未保存。", "Content");
@@ -214,11 +223,12 @@ public static class AESEncryption
             {
                 FileHandle.WriteAllText(pendingPath, Content);
                 VerifyWrittenFile(pendingPath, Content, validator);
-                // 只有可读取且校验通过的旧主文件才能更新备份。
-                if (TryReadValidFile(filePath, validator, out string previousContent))
+                // 授权字段的备份与本次写入一致，避免恢复旧期限或旧来源。普通配置仍备份上次有效值。
+                string backupContent = Content;
+                if (mirrorCurrent || TryReadValidFile(filePath, validator, out backupContent))
                 {
-                    File.Copy(filePath, backupPendingPath, true);
-                    VerifyWrittenFile(backupPendingPath, previousContent, validator);
+                    File.Copy(mirrorCurrent ? pendingPath : filePath, backupPendingPath, true);
+                    VerifyWrittenFile(backupPendingPath, backupContent, validator);
                     CommitFile(backupPendingPath, backupPath);
                 }
                 CommitFile(pendingPath, filePath);
@@ -238,7 +248,11 @@ public static class AESEncryption
 
     public static string ReadAllText(string FileName, string FolderName, Func<string, bool> validator)
     {
-        string filePath = GetFilePath(FileName, FolderName);
+        return ReadFile(GetFilePath(FileName, FolderName), validator);
+    }
+
+    private static string ReadFile(string filePath, Func<string, bool> validator)
+    {
         lock (FileLock)
         {
             if (TryReadValidFile(filePath, validator, out string content)) return content;
@@ -342,13 +356,25 @@ public static class AESEncryption
 
     public static bool Exists(string FileName, string FolderName = "")
     {
-        string filePath = GetFilePath(FileName, FolderName);
+        return FileOrBackupExists(GetFilePath(FileName, FolderName));
+    }
+
+    internal static bool AuthorizationExists(string key) => FileOrBackupExists(GetAuthorizationPath(key));
+
+    private static bool FileOrBackupExists(string filePath)
+    {
         lock (FileLock) return File.Exists(filePath) || File.Exists(filePath + ".Temp");
     }
 
     public static void Delete(string FileName, string FolderName = "")
     {
-        string filePath = GetFilePath(FileName, FolderName);
+        DeleteFile(GetFilePath(FileName, FolderName));
+    }
+
+    internal static void DeleteAuthorization(string key) => DeleteFile(GetAuthorizationPath(key));
+
+    private static void DeleteFile(string filePath)
+    {
         lock (FileLock)
         {
             if (File.Exists(filePath)) File.Delete(filePath);
